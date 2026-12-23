@@ -1,0 +1,51 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Sign macOS binaries
+description: Sign Mach-O files inside-out, then verify the app or standalone executable.
+
+inputs:
+  directory:
+    description: App bundle root or standalone binary directory.
+    required: true
+
+  executable-name:
+    description: Main executable filename.
+    required: true
+
+  app-bundle:
+    description: Sign enclosing .app instead of standalone executable.
+    required: false
+    default: 'false'
+
+  identity:
+    description: Code-signing identity (default is ad-hoc).
+    required: false
+    default: '-'
+
+runs:
+  using: composite
+  steps:
+    - name: Sign and verify Mach-O files
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_DIRECTORY: ${{ inputs.directory }}
+        INPUT_EXECUTABLE_NAME: ${{ inputs.executable-name }}
+        INPUT_APP_BUNDLE: ${{ inputs.app-bundle }}
+        INPUT_IDENTITY: ${{ inputs.identity }}
+      run: |
+        bash "${ACTION_PATH//\\//}/sign-macos-binaries.sh"

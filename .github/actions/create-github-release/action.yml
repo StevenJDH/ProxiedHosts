@@ -1,0 +1,91 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Create GitHub release
+description: Generate SHA-256 checksums, resolve release notes and create a stable or preview GitHub release.
+
+inputs:
+  tag:
+    description: Git release tag.
+    required: true
+
+  target:
+    description: Commit SHA or branch to target.
+    required: true
+
+  assets-directory:
+    description: Directory of downloaded release assets.
+    required: true
+
+  asset-pattern:
+    description: Single filename glob selecting release assets.
+    required: false
+    default: '*'
+
+  prerelease:
+    description: true for preview, false for stable.
+    required: false
+    default: 'false'
+
+  release-notes-file:
+    description: Explicit release notes file, otherwise look for conventional notes.
+    required: false
+    default: ''
+
+  release-notes-directory:
+    description: Default release notes directory; empty disables lookup.
+    required: false
+    default: .github/release-notes
+
+  version:
+    description: Version for default release notes filename; defaults to tag.
+    required: false
+    default: ''
+
+  title:
+    description: Release title; defaults to tag.
+    required: false
+    default: ''
+
+  token:
+    description: 'Caller-provided token with contents: write.'
+    required: true
+
+  repository:
+    description: Target owner/repository; defaults to caller repository.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Create GitHub release
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_TAG: ${{ inputs.tag }}
+        INPUT_TARGET: ${{ inputs.target }}
+        INPUT_ASSETS_DIRECTORY: ${{ inputs.assets-directory }}
+        INPUT_ASSET_PATTERN: ${{ inputs.asset-pattern }}
+        INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        INPUT_RELEASE_NOTES_FILE: ${{ inputs.release-notes-file }}
+        INPUT_RELEASE_NOTES_DIRECTORY: ${{ inputs.release-notes-directory }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_TITLE: ${{ inputs.title }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        bash "${ACTION_PATH//\\//}/create-github-release.sh"

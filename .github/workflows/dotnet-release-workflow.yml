@@ -30,9 +30,7 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   PROJECT_FILE: ProxiedHosts.Console/ProxiedHosts.Console.csproj
-  APP_NAME: proxiedhosts
   TRAY_PROJECT_FILE: ProxiedHosts.Tray/ProxiedHosts.Tray.csproj
-  TRAY_APP_NAME: proxiedhosts-tray
   MACOS_APP_NAME: ProxiedHosts
   MACOS_BUNDLE_ID: io.github.stevenjdh.proxiedhosts
   MACOS_ICON_FILE: ProxiedHosts.Tray/Assets/ProxiedHosts.icns
@@ -50,87 +48,37 @@ jobs:
       assembly_version: ${{ steps.version.outputs.assembly_version }}
       file_version: ${{ steps.version.outputs.file_version }}
       tag: ${{ steps.version.outputs.tag }}
+      app_name: ${{ steps.console.outputs.assembly-name }}
+      tray_app_name: ${{ steps.tray.outputs.assembly-name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
         with:
           dotnet-version: '10.0.x'
+          cache-nuget: 'false'
 
       - name: Resolve version
         id: version
-        shell: bash
-        env:
-          VERSION_OVERRIDE: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
+        uses: ./.github/actions/resolve-dotnet-version
+        with:
+          project: ${{ env.PROJECT_FILE }}
+          version-override: ${{ inputs.version }}
 
-          PROJECT_VERSION="$(dotnet msbuild "${PROJECT_FILE}" -nologo -getProperty:Version)"
-          PROJECT_ASSEMBLY_VERSION="$(dotnet msbuild "${PROJECT_FILE}" -nologo -getProperty:AssemblyVersion)"
-          PROJECT_FILE_VERSION="$(dotnet msbuild "${PROJECT_FILE}" -nologo -getProperty:FileVersion)"
+      - name: Resolve Console executable name
+        id: console
+        uses: ./.github/actions/resolve-dotnet-assembly-name
+        with:
+          project: ${{ env.PROJECT_FILE }}
 
-          VERSION_OVERRIDE="${VERSION_OVERRIDE#v}"
-
-          if [[ -n "${VERSION_OVERRIDE//[[:space:]]/}" ]]; then
-
-            if [[ ! "$VERSION_OVERRIDE" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-              echo "::error::Invalid version '$VERSION_OVERRIDE'. Expected format such as 1.0.0.26101."
-              exit 1
-            fi
-
-            MAJOR="${BASH_REMATCH[1]}"
-            MINOR="${BASH_REMATCH[2]}"
-            PATCH="${BASH_REMATCH[3]}"
-
-            PACKAGE_VERSION="${MAJOR}.${MINOR}.${PATCH}"
-            ASSEMBLY_VERSION="$VERSION_OVERRIDE"
-            FILE_VERSION="$VERSION_OVERRIDE"
-            RELEASE_VERSION="$VERSION_OVERRIDE"
-
-            echo "Using workflow version override."
-          else
-            if [[ ! "$PROJECT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Project Version '$PROJECT_VERSION' must have the format 1.0.0."
-              exit 1
-            fi
-
-            if [[ ! "$PROJECT_ASSEMBLY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Project AssemblyVersion '$PROJECT_ASSEMBLY_VERSION' must have the format 1.0.0.26101."
-              exit 1
-            fi
-
-            if [[ ! "$PROJECT_FILE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::Project FileVersion '$PROJECT_FILE_VERSION' must have the format 1.0.0.26101."
-              exit 1
-            fi
-
-            if [[ "$PROJECT_ASSEMBLY_VERSION" != "$PROJECT_FILE_VERSION" ]]; then
-              echo "::error::AssemblyVersion and FileVersion do not match."
-              exit 1
-            fi
-
-            PACKAGE_VERSION="$PROJECT_VERSION"
-            ASSEMBLY_VERSION="$PROJECT_ASSEMBLY_VERSION"
-            FILE_VERSION="$PROJECT_FILE_VERSION"
-            RELEASE_VERSION="$PROJECT_FILE_VERSION"
-
-            echo "Using versions from project file."
-          fi
-
-          echo "package_version=$PACKAGE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "assembly_version=$ASSEMBLY_VERSION" >> "$GITHUB_OUTPUT"
-          echo "file_version=$FILE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
-
-          echo "Package version  : $PACKAGE_VERSION"
-          echo "Assembly version : $ASSEMBLY_VERSION"
-          echo "File version     : $FILE_VERSION"
-          echo "Release version  : $RELEASE_VERSION"
-          echo "Tag              : $RELEASE_VERSION"
+      - name: Resolve Tray executable name
+        id: tray
+        uses: ./.github/actions/resolve-dotnet-assembly-name
+        with:
+          project: ${{ env.TRAY_PROJECT_FILE }}
 
   # ------------------------------------------------------------
   # Windows + Linux
@@ -158,121 +106,41 @@ jobs:
             os: linux
 
     runs-on: ${{ matrix.runner }}
+    env:
+      APP_NAME: ${{ needs.prepare.outputs.app_name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
         with:
           dotnet-version: '10.0.x'
-
-      # Opted to use this instead of cache=true in setup-dotnet for simpler setup.
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
-          restore-keys: ${{ runner.os }}-nuget
-
-      # Native AOT on Linux requires the native compiler toolchain.
-      - name: Install Linux Native AOT prerequisites
-        if: matrix.os == 'linux'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang zlib1g-dev
+          linux-aot-prerequisites: 'true'
 
       - name: Publish Native AOT
-        run: >
-          dotnet publish "${{ env.PROJECT_FILE }}"
-          --configuration Release
-          --runtime "${{ matrix.rid }}"
-          --self-contained true
-          -p:PublishAot=true
-          -p:Version="${{ needs.prepare.outputs.package_version }}"
-          -p:AssemblyVersion="${{ needs.prepare.outputs.assembly_version }}"
-          -p:FileVersion="${{ needs.prepare.outputs.file_version }}"
-          -o "publish/${{ matrix.rid }}"
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.PROJECT_FILE }}
+          rid: ${{ matrix.rid }}
+          output-directory: publish/${{ matrix.rid }}
+          executable-name: ${{ env.APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
 
-      # ----------------------------------------------------------
-      # Windows package
-      # ----------------------------------------------------------
-      - name: Create Windows release package
-        if: matrix.os == 'windows'
-        shell: pwsh
-        run: |
-          $bundle = "bundle"
-          New-Item -ItemType Directory -Force -Path $bundle | Out-Null
-
-          $exe = "publish/${{ matrix.rid }}/${{ env.APP_NAME }}.exe"
-
-          if (-not (Test-Path $exe)) {
-              throw "Expected executable was not produced: $exe"
-          }
-
-          Copy-Item $exe $bundle
-
-          if (Test-Path "README.md") {
-              Copy-Item "README.md" $bundle
-          }
-
-          if (Test-Path "LICENSE") {
-              Copy-Item "LICENSE" $bundle
-          }
-
-          $releaseDir = "release-assets"
-          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-
-          $archive = Join-Path `
-              $releaseDir `
-              "proxiedhosts-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.zip"
-
-          Compress-Archive `
-              -Path "$bundle/*" `
-              -DestinationPath $archive
-
-      # ----------------------------------------------------------
-      # Linux package
-      # ----------------------------------------------------------
-      - name: Create Linux release package
-        if: matrix.os == 'linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          mkdir -p bundle release-assets
-
-          BINARY="publish/${{ matrix.rid }}/${APP_NAME}"
-
-          if [[ ! -f "$BINARY" ]]; then
-            echo "::error::Expected executable was not produced: $BINARY"
-            exit 1
-          fi
-
-          cp "$BINARY" bundle/
-          chmod +x "bundle/${APP_NAME}"
-
-          PROJECT_DIRECTORY="$(dirname "${PROJECT_FILE}")"
-
-          [[ -f README.md ]] && cp README.md bundle/
-          [[ -f LICENSE ]] && cp LICENSE bundle/
-
-          # Archive root contents directly (including dotfiles), without ./ prefixes.
-          archive="release-assets/proxiedhosts-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.tar.gz"
-          (
-            cd bundle
-            shopt -s dotglob nullglob
-            entries=( * )
-
-            if (( ${#entries[@]} == 0 )); then
-              echo "::error::Empty Linux Console bundle."
-              exit 1
-            fi
-
-            tar -czf "../${archive}" -- "${entries[@]}"
-          )
+      - name: Create release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/${{ matrix.rid }}
+          executable-name: ${{ env.APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
+          archive-path: release-assets/${{ env.APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          include-dependencies: 'false'
+          exclude-patterns: |-
+            *.pdb
+            ${{ matrix.os == 'linux' && '*.dbg' || '' }}
+          optional-files: LICENSE
 
       - name: Upload release package
         uses: actions/upload-artifact@v7
@@ -307,129 +175,41 @@ jobs:
             os: linux
 
     runs-on: ${{ matrix.runner }}
+    env:
+      TRAY_APP_NAME: ${{ needs.prepare.outputs.tray_app_name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
         with:
           dotnet-version: '10.0.x'
-
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
-          restore-keys: ${{ runner.os }}-nuget
-
-      - name: Install Linux Native AOT prerequisites
-        if: matrix.os == 'linux'
-        shell: bash
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang zlib1g-dev
+          linux-aot-prerequisites: 'true'
 
       - name: Publish Tray Native AOT
-        run: >
-          dotnet publish "${{ env.TRAY_PROJECT_FILE }}"
-          --configuration Release
-          --runtime "${{ matrix.rid }}"
-          --self-contained true
-          -p:PublishAot=true
-          -p:Version="${{ needs.prepare.outputs.package_version }}"
-          -p:AssemblyVersion="${{ needs.prepare.outputs.assembly_version }}"
-          -p:FileVersion="${{ needs.prepare.outputs.file_version }}"
-          -o "publish/tray/${{ matrix.rid }}"
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.TRAY_PROJECT_FILE }}
+          rid: ${{ matrix.rid }}
+          output-directory: publish/tray/${{ matrix.rid }}
+          executable-name: ${{ env.TRAY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
 
-      # ----------------------------------------------------------
-      # Windows Tray package
-      # ----------------------------------------------------------
-      - name: Create Windows Tray release package
-        if: matrix.os == 'windows'
-        shell: pwsh
-        run: |
-          $bundle = "bundle-tray"
-          New-Item -ItemType Directory -Force -Path $bundle | Out-Null
-
-          $publishDirectory = "publish/tray/${{ matrix.rid }}"
-          $exe = Join-Path $publishDirectory "${{ env.TRAY_APP_NAME }}.exe"
-
-          if (-not (Test-Path $exe)) {
-              throw "Expected executable was not produced: $exe"
-          }
-
-          # Avalonia may require additional native files from the
-          # publish directory, so package the complete output.
-          Copy-Item "$publishDirectory/*" $bundle -Recurse
-
-          # Remove debugging symbols from the release package.
-          Get-ChildItem -LiteralPath $bundle -Recurse -File -Filter '*.pdb' |
-              Remove-Item -Force
-
-          if (Test-Path "README.md") {
-              Copy-Item "README.md" $bundle
-          }
-
-          if (Test-Path "LICENSE") {
-              Copy-Item "LICENSE" $bundle
-          }
-
-          $releaseDir = "release-assets"
-          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
-
-          $archive = Join-Path `
-              $releaseDir `
-              "proxiedhosts-tray-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.zip"
-
-          Compress-Archive `
-              -Path "$bundle/*" `
-              -DestinationPath $archive
-
-      # ----------------------------------------------------------
-      # Linux Tray package
-      # ----------------------------------------------------------
-      - name: Create Linux Tray release package
-        if: matrix.os == 'linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          mkdir -p bundle-tray release-assets
-
-          PUBLISH_DIRECTORY="publish/tray/${{ matrix.rid }}"
-          BINARY="${PUBLISH_DIRECTORY}/${TRAY_APP_NAME}"
-
-          if [[ ! -f "$BINARY" ]]; then
-            echo "::error::Expected executable was not produced: $BINARY"
-            exit 1
-          fi
-
-          cp -a "${PUBLISH_DIRECTORY}/." bundle-tray/
-
-          # Remove debugging symbols from the release package.
-          find bundle-tray -type f \( -name '*.pdb' -o -name '*.dbg' \) -delete
-
-          chmod +x "bundle-tray/${TRAY_APP_NAME}"
-
-          [[ -f README.md ]] && cp README.md bundle-tray/
-          [[ -f LICENSE ]] && cp LICENSE bundle-tray/
-
-          # Archive root contents directly (including dotfiles), without ./ prefixes.
-          archive="release-assets/proxiedhosts-tray-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.tar.gz"
-          (
-            cd bundle-tray
-            shopt -s dotglob nullglob
-            entries=( * )
-
-            if (( ${#entries[@]} == 0 )); then
-              echo "::error::Empty Linux Tray bundle."
-              exit 1
-            fi
-
-            tar -czf "../${archive}" -- "${entries[@]}"
-          )
+      - name: Create Tray release package
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/tray/${{ matrix.rid }}
+          executable-name: ${{ env.TRAY_APP_NAME }}${{ matrix.os == 'windows' && '.exe' || '' }}
+          archive-path: release-assets/${{ env.TRAY_APP_NAME }}-${{ needs.prepare.outputs.version }}-${{ matrix.rid }}.${{ matrix.os == 'windows' && 'zip' || 'tar.gz' }}
+          include-dependencies: 'true'
+          exclude-patterns: |-
+            *.pdb
+            ${{ matrix.os == 'linux' && '*.dbg' || '' }}
+          optional-files: LICENSE
 
       - name: Upload Tray release package
         uses: actions/upload-artifact@v7
@@ -449,97 +229,69 @@ jobs:
     name: AOT - macOS Universal
     needs: prepare
     runs-on: macos-latest
+    env:
+      APP_NAME: ${{ needs.prepare.outputs.app_name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
         with:
           dotnet-version: '10.0.x'
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: macos-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
-          restore-keys: macos-nuget
-
       - name: Publish macOS arm64
-        shell: bash
-        run: |
-          dotnet publish "${PROJECT_FILE}" \
-            --configuration Release \
-            --runtime osx-arm64 \
-            --self-contained true \
-            -p:PublishAot=true \
-            -p:Version="${{ needs.prepare.outputs.package_version }}" \
-            -p:AssemblyVersion="${{ needs.prepare.outputs.assembly_version }}" \
-            -p:FileVersion="${{ needs.prepare.outputs.file_version }}" \
-            -o publish/osx-arm64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.PROJECT_FILE }}
+          rid: osx-arm64
+          output-directory: publish/osx-arm64
+          executable-name: ${{ env.APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
 
       - name: Publish macOS x64
-        shell: bash
-        run: |
-          dotnet publish "${PROJECT_FILE}" \
-            --configuration Release \
-            --runtime osx-x64 \
-            --self-contained true \
-            -p:PublishAot=true \
-            -p:Version="${{ needs.prepare.outputs.package_version }}" \
-            -p:AssemblyVersion="${{ needs.prepare.outputs.assembly_version }}" \
-            -p:FileVersion="${{ needs.prepare.outputs.file_version }}" \
-            -o publish/osx-x64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.PROJECT_FILE }}
+          rid: osx-x64
+          output-directory: publish/osx-x64
+          executable-name: ${{ env.APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
 
-      - name: Create universal macOS binary
-        shell: bash
-        run: |
-          set -euo pipefail
+      - name: Merge universal macOS binary
+        uses: ./.github/actions/merge-macos-universal
+        with:
+          arm64-directory: publish/osx-arm64
+          x64-directory: publish/osx-x64
+          output-directory: publish/macos-universal
+          executable-name: ${{ env.APP_NAME }}
 
-          bash .github/scripts/merge-macos-universal.sh \
-            "publish/osx-arm64" "publish/osx-x64" \
-            "publish/macos-universal" "${APP_NAME}"
+      - name: Verify universal architectures
+        uses: ./.github/actions/verify-macos-architectures
+        with:
+          directory: publish/macos-universal
+          executable-path: ${{ env.APP_NAME }}
 
-          # lipo changes the executable, so sign the merged binary again.
-          # This is ad-hoc signing, not Developer ID signing.
-          codesign \
-            --force \
-            --sign - \
-            "publish/macos-universal/${APP_NAME}"
-
-          echo
-          echo "Universal binary architectures:"
-          lipo -archs "publish/macos-universal/${APP_NAME}"
+      - name: Sign macOS executable
+        uses: ./.github/actions/sign-macos-binaries
+        with:
+          directory: publish/macos-universal
+          executable-name: ${{ env.APP_NAME }}
 
       - name: Create macOS release package
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          mkdir -p bundle release-assets
-
-          cp "publish/macos-universal/${APP_NAME}" bundle/
-
-          PROJECT_DIRECTORY="$(dirname "${PROJECT_FILE}")"
-
-          [[ -f README.md ]] && cp README.md bundle/
-          [[ -f LICENSE ]] && cp LICENSE bundle/
-
-          # Archive root contents directly (including dotfiles), without ./ prefixes.
-          archive="release-assets/proxiedhosts-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz"
-          (
-            cd bundle
-            shopt -s dotglob nullglob
-            entries=( * )
-
-            if (( ${#entries[@]} == 0 )); then
-              echo "::error::Empty macOS Console bundle."
-              exit 1
-            fi
-
-            tar -czf "../${archive}" -- "${entries[@]}"
-          )
+        uses: ./.github/actions/package-binaries
+        with:
+          source-directory: publish/macos-universal
+          executable-name: ${{ env.APP_NAME }}
+          archive-path: release-assets/${{ env.APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.tar.gz
+          include-dependencies: 'false'
+          exclude-patterns: ''
+          optional-files: LICENSE
 
       - name: Upload macOS release package
         uses: actions/upload-artifact@v7
@@ -556,57 +308,48 @@ jobs:
     name: Tray AOT - macOS Universal
     needs: prepare
     runs-on: macos-latest
+    env:
+      TRAY_APP_NAME: ${{ needs.prepare.outputs.tray_app_name }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
         with:
           dotnet-version: '10.0.x'
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: macos-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
-          restore-keys: macos-nuget
-
-      # ----------------------------------------------------------
-      # Publish both macOS architectures.
-      # ----------------------------------------------------------
       - name: Publish macOS arm64
-        shell: bash
-        run: |
-          dotnet publish "${TRAY_PROJECT_FILE}" \
-            --configuration Release \
-            --runtime osx-arm64 \
-            --self-contained true \
-            -p:PublishAot=true \
-            -p:UseAppHost=true \
-            -p:Version="${{ needs.prepare.outputs.package_version }}" \
-            -p:AssemblyVersion="${{ needs.prepare.outputs.assembly_version }}" \
-            -p:FileVersion="${{ needs.prepare.outputs.file_version }}" \
-            -o publish/tray/osx-arm64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.TRAY_PROJECT_FILE }}
+          rid: osx-arm64
+          output-directory: publish/tray/osx-arm64
+          executable-name: ${{ env.TRAY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
 
       - name: Publish macOS x64
-        shell: bash
-        run: |
-          dotnet publish "${TRAY_PROJECT_FILE}" \
-            --configuration Release \
-            --runtime osx-x64 \
-            --self-contained true \
-            -p:PublishAot=true \
-            -p:UseAppHost=true \
-            -p:Version="${{ needs.prepare.outputs.package_version }}" \
-            -p:AssemblyVersion="${{ needs.prepare.outputs.assembly_version }}" \
-            -p:FileVersion="${{ needs.prepare.outputs.file_version }}" \
-            -o publish/tray/osx-x64
+        uses: ./.github/actions/publish-dotnet-aot
+        with:
+          project: ${{ env.TRAY_PROJECT_FILE }}
+          rid: osx-x64
+          output-directory: publish/tray/osx-x64
+          executable-name: ${{ env.TRAY_APP_NAME }}
+          package-version: ${{ needs.prepare.outputs.package_version }}
+          assembly-version: ${{ needs.prepare.outputs.assembly_version }}
+          file-version: ${{ needs.prepare.outputs.file_version }}
 
-      # ----------------------------------------------------------
-      # Build ProxiedHosts.app and merge all Mach-O files.
-      # ----------------------------------------------------------
+      - name: Merge universal macOS Tray binaries
+        uses: ./.github/actions/merge-macos-universal
+        with:
+          arm64-directory: publish/tray/osx-arm64
+          x64-directory: publish/tray/osx-x64
+          output-directory: bundle/${{ env.MACOS_APP_NAME }}.app/Contents/MacOS
+          executable-name: ${{ env.TRAY_APP_NAME }}
+
       - name: Create universal macOS app bundle
         shell: bash
         env:
@@ -615,12 +358,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          ARM_DIR="publish/tray/osx-arm64"
-          X64_DIR="publish/tray/osx-x64"
-
           APP_BUNDLE="bundle/${MACOS_APP_NAME}.app"
           CONTENTS_DIR="${APP_BUNDLE}/Contents"
-          MACOS_DIR="${CONTENTS_DIR}/MacOS"
           RESOURCES_DIR="${CONTENTS_DIR}/Resources"
 
           if [[ ! -f "${MACOS_ICON_FILE}" ]]; then
@@ -628,11 +367,7 @@ jobs:
             exit 1
           fi
 
-          rm -rf bundle
           mkdir -p "${RESOURCES_DIR}"
-
-          bash .github/scripts/merge-macos-universal.sh \
-            "${ARM_DIR}" "${X64_DIR}" "${MACOS_DIR}" "${TRAY_APP_NAME}"
 
           cp \
             "${MACOS_ICON_FILE}" \
@@ -641,7 +376,7 @@ jobs:
           # Include the ProxiedHosts license in the application bundle.
           [[ -f LICENSE ]] && cp LICENSE "${RESOURCES_DIR}/LICENSE"
 
-          # Your release version is 1.0.0.26101.
+          # The release version format is 1.0.0.26101.
           # macOS marketing version is the three-part 1.0.0.
           # Use the fourth component as the macOS build number.
           BUILD_VERSION="${RELEASE_VERSION##*.}"
@@ -690,122 +425,27 @@ jobs:
 
           plutil -lint "${CONTENTS_DIR}/Info.plist"
 
-      # ----------------------------------------------------------
-      # Verify that every Mach-O component is universal.
-      # ----------------------------------------------------------
       - name: Verify universal architectures
-        shell: bash
-        run: |
-          set -euo pipefail
+        uses: ./.github/actions/verify-macos-architectures
+        with:
+          directory: bundle/${{ env.MACOS_APP_NAME }}.app/Contents/MacOS
+          executable-path: ${{ env.TRAY_APP_NAME }}
 
-          APP_BUNDLE="bundle/${MACOS_APP_NAME}.app"
-          FAILED=0
-          FOUND=0
-
-          while IFS= read -r -d '' FILE_PATH; do
-            if ! file "${FILE_PATH}" | grep -q "Mach-O"; then
-              continue
-            fi
-
-            FOUND=1
-            ARCHS="$(lipo -archs "${FILE_PATH}")"
-
-            echo "${FILE_PATH}: ${ARCHS}"
-
-            if [[ "${ARCHS}" != *"arm64"* ||
-                  "${ARCHS}" != *"x86_64"* ]]; then
-              echo "::error::Not universal: ${FILE_PATH}"
-              FAILED=1
-            fi
-          done < <(find "${APP_BUNDLE}/Contents/MacOS" -type f -print0)
-
-          if [[ "${FOUND}" -eq 0 ]]; then
-            echo "::error::No Mach-O files found in app bundle."
-            exit 1
-          fi
-
-          if [[ "${FAILED}" -ne 0 ]]; then
-            exit 1
-          fi
-
-          echo
-          echo "Main executable architectures:"
-          lipo -archs \
-            "${APP_BUNDLE}/Contents/MacOS/${TRAY_APP_NAME}"
-
-      # ----------------------------------------------------------
-      # Ad-hoc sign nested native code, then the complete bundle.
-      # ----------------------------------------------------------
       - name: Sign macOS app bundle
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          APP_BUNDLE="bundle/${MACOS_APP_NAME}.app"
-
-          while IFS= read -r -d '' FILE_PATH; do
-            if file "${FILE_PATH}" | grep -q "Mach-O"; then
-              codesign \
-                --force \
-                --sign - \
-                "${FILE_PATH}"
-            fi
-          done < <(find "${APP_BUNDLE}/Contents/MacOS" -type f -print0)
-
-          codesign \
-            --force \
-            --sign - \
-            "${APP_BUNDLE}"
-
-          codesign \
-            --verify \
-            --deep \
-            --strict \
-            --verbose=2 \
-            "${APP_BUNDLE}"
-
-      # ----------------------------------------------------------
-      # Package the .app as a DMG for GitHub Releases.
-      # ----------------------------------------------------------
-      - name: Install DMG packaging tools
-        shell: bash
-        run: brew install create-dmg librsvg
+        uses: ./.github/actions/sign-macos-binaries
+        with:
+          directory: bundle/${{ env.MACOS_APP_NAME }}.app
+          executable-name: ${{ env.TRAY_APP_NAME }}
+          app-bundle: 'true'
 
       - name: Create macOS Tray release package
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          mkdir -p release-assets
-
-          APP_BUNDLE="bundle/${MACOS_APP_NAME}.app"
-          DMG_SOURCE="bundle/dmg-source"
-          DMG_BACKGROUND="bundle/dmg-background.png"
-          DMG_FILE="release-assets/proxiedhosts-tray-${{ needs.prepare.outputs.version }}-macos-universal.dmg"
-
-          mkdir -p "${DMG_SOURCE}"
-          ditto "${APP_BUNDLE}" "${DMG_SOURCE}/${MACOS_APP_NAME}.app"
-          # Leave additional vertical room for Finder chrome so the footer stays visible.
-          rsvg-convert --width 660 --height 430 \
-            --output "${DMG_BACKGROUND}" \
-            "ProxiedHosts.Tray/Assets/dmg-background.svg"
-
-          create-dmg \
-            --volname "ProxiedHosts" \
-            --volicon "${MACOS_ICON_FILE}" \
-            --background "${DMG_BACKGROUND}" \
-            --window-pos 200 120 \
-            --window-size 660 430 \
-            --icon-size 112 \
-            --icon "${MACOS_APP_NAME}.app" 170 215 \
-            --hide-extension "${MACOS_APP_NAME}.app" \
-            --app-drop-link 490 215 \
-            --no-internet-enable \
-            "${DMG_FILE}" "${DMG_SOURCE}"
-          test -s "${DMG_FILE}"
-
-          echo "Created:"
-          ls -lh "${DMG_FILE}"
+        uses: ./.github/actions/package-macos-dmg
+        with:
+          app-bundle: bundle/${{ env.MACOS_APP_NAME }}.app
+          archive-path: release-assets/${{ env.TRAY_APP_NAME }}-${{ needs.prepare.outputs.version }}-macos-universal.dmg
+          volume-name: ${{ env.MACOS_APP_NAME }}
+          volume-icon: ${{ env.MACOS_ICON_FILE }}
+          background: ProxiedHosts.Tray/Assets/dmg-background.svg
 
       - name: Upload macOS Tray release package
         uses: actions/upload-artifact@v7
@@ -851,112 +491,14 @@ jobs:
         run: |
           ls -lah dist
 
-      - name: Create SHA256 checksums
-        shell: bash
-        run: |
-          cd dist
-          sha256sum proxiedhosts-* > SHA256SUMS.txt
-          cat SHA256SUMS.txt
-
-      - name: Ensure release does not already exist
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "::error::Release $TAG already exists."
-            exit 1
-          fi
-
-      - name: Prepare release notes
-        id: release_notes
-        shell: bash
-        env:
-          RELEASE_NOTES_OVERRIDE: ${{ inputs.release_notes_file }}
-          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-
-          DEFAULT_RELEASE_NOTES=".github/release-notes/${RELEASE_VERSION}.md"
-
-          # Explicit workflow input takes precedence.
-          if [[ -n "${RELEASE_NOTES_OVERRIDE//[[:space:]]/}" ]]; then
-            if [[ ! -f "$RELEASE_NOTES_OVERRIDE" ]]; then
-              echo "::error::Release notes override does not exist: $RELEASE_NOTES_OVERRIDE"
-              exit 1
-            fi
-
-            RELEASE_NOTES_FILE="$RELEASE_NOTES_OVERRIDE"
-            echo "Using release notes override: $RELEASE_NOTES_FILE"
-
-          # Otherwise use the conventional release notes file, if present.
-          elif [[ -f "$DEFAULT_RELEASE_NOTES" ]]; then
-            RELEASE_NOTES_FILE="$DEFAULT_RELEASE_NOTES"
-            echo "Using default release notes: $RELEASE_NOTES_FILE"
-
-          # No release notes file is available, so generated notes will be used.
-          else
-            echo "No release notes file found."
-            echo "GitHub-generated release notes will be used."
-            echo "provided=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          cp "$RELEASE_NOTES_FILE" release-notes.md
-
-          echo "provided=true" >> "$GITHUB_OUTPUT"
-
-      - name: Create prerelease with custom notes
-        if: inputs.prerelease && steps.release_notes.outputs.provided == 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          gh release create "$TAG" dist/* \
-            --target "${GITHUB_SHA}" \
-            --title "$TAG" \
-            --notes-file release-notes.md \
-            --prerelease \
-            --latest=false
-
-      - name: Create prerelease with generated notes
-        if: inputs.prerelease && steps.release_notes.outputs.provided != 'true'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          gh release create "$TAG" dist/* \
-            --target "${GITHUB_SHA}" \
-            --title "$TAG" \
-            --generate-notes \
-            --prerelease \
-            --latest=false
-
-      - name: Create stable release with custom notes
-        if: ${{ !inputs.prerelease && steps.release_notes.outputs.provided == 'true' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          gh release create "$TAG" dist/* \
-            --target "${GITHUB_SHA}" \
-            --title "$TAG" \
-            --notes-file release-notes.md \
-            --latest
-
-      - name: Create stable release with generated notes
-        if: ${{ !inputs.prerelease && steps.release_notes.outputs.provided != 'true' }}
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          gh release create "$TAG" dist/* \
-            --target "${GITHUB_SHA}" \
-            --title "$TAG" \
-            --generate-notes \
-            --latest
+      - name: Create GitHub release
+        uses: ./.github/actions/create-github-release
+        with:
+          tag: ${{ needs.prepare.outputs.tag }}
+          target: ${{ github.sha }}
+          assets-directory: dist
+          asset-pattern: 'proxiedhosts-*'
+          prerelease: ${{ inputs.prerelease }}
+          release-notes-file: ${{ inputs.release_notes_file }}
+          version: ${{ needs.prepare.outputs.version }}
+          token: ${{ github.token }}

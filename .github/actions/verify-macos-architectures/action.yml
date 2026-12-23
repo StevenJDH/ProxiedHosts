@@ -1,0 +1,46 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Verify macOS architectures
+description: Verify every Mach-O file contains the requested architecture slices.
+
+inputs:
+  directory:
+    description: Directory or .app bundle to scan recursively.
+    required: true
+
+  executable-path:
+    description: Required main executable relative to directory (optional).
+    required: false
+    default: ''
+
+  architectures:
+    description: Space-separated exact Mach-O architecture names.
+    required: false
+    default: arm64 x86_64
+
+runs:
+  using: composite
+  steps:
+    - name: Verify Mach-O architectures
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_DIRECTORY: ${{ inputs.directory }}
+        INPUT_EXECUTABLE_PATH: ${{ inputs.executable-path }}
+        INPUT_ARCHITECTURES: ${{ inputs.architectures }}
+      run: |
+        bash "${ACTION_PATH//\\//}/verify-macos-architectures.sh"

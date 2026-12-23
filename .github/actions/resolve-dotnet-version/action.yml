@@ -1,0 +1,62 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Resolve .NET version
+description: Resolve the three-part package and four-part release version convention.
+
+inputs:
+  project:
+    description: Path to the version-owning MSBuild project.
+    required: true
+
+  version-override:
+    description: Optional four-part version, optionally prefixed with v.
+    required: false
+    default: ''
+
+outputs:
+  package_version:
+    description: Three-part package version.
+    value: ${{ steps.resolve.outputs.package_version }}
+
+  assembly_version:
+    description: Four-part assembly version.
+    value: ${{ steps.resolve.outputs.assembly_version }}
+
+  file_version:
+    description: Four-part file version.
+    value: ${{ steps.resolve.outputs.file_version }}
+
+  version:
+    description: Release version.
+    value: ${{ steps.resolve.outputs.version }}
+
+  tag:
+    description: Release tag.
+    value: ${{ steps.resolve.outputs.tag }}
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve version
+      id: resolve
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_VERSION_OVERRIDE: ${{ inputs.version-override }}
+      run: |
+        bash "${ACTION_PATH//\\//}/resolve-dotnet-version.sh"

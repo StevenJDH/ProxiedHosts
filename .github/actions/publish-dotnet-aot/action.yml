@@ -1,0 +1,79 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Publish .NET Native AOT
+description: Publish one self-contained Native AOT project and verify its executable.
+
+inputs:
+  project:
+    description: Path to a project.
+    required: true
+
+  rid:
+    description: Target .NET runtime identifier.
+    required: true
+
+  output-directory:
+    description: Publish output directory.
+    required: true
+
+  executable-name:
+    description: Expected executable base name, without .exe.
+    required: true
+
+  package-version:
+    description: Optional package Version.
+    required: false
+    default: ''
+
+  assembly-version:
+    description: Optional AssemblyVersion.
+    required: false
+    default: ''
+
+  file-version:
+    description: Optional FileVersion.
+    required: false
+    default: ''
+
+  configuration:
+    description: MSBuild configuration.
+    required: false
+    default: Release
+
+  additional-properties:
+    description: One additional MSBuild Name=Value per line.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Publish Native AOT
+      shell: pwsh
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_RID: ${{ inputs.rid }}
+        INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+        INPUT_EXECUTABLE_NAME: ${{ inputs.executable-name }}
+        INPUT_PACKAGE_VERSION: ${{ inputs.package-version }}
+        INPUT_ASSEMBLY_VERSION: ${{ inputs.assembly-version }}
+        INPUT_FILE_VERSION: ${{ inputs.file-version }}
+        INPUT_CONFIGURATION: ${{ inputs.configuration }}
+        INPUT_ADDITIONAL_PROPERTIES: ${{ inputs.additional-properties }}
+      run: |
+        & (Join-Path $env:ACTION_PATH 'publish-dotnet-aot.ps1')

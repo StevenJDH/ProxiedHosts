@@ -1,0 +1,55 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Merge macOS universal binaries
+description: Merge matching ARM64 and x86_64 Mach-O publish outputs into a universal directory.
+
+inputs:
+  arm64-directory:
+    description: ARM64 publish directory.
+    required: true
+
+  x64-directory:
+    description: x64 publish directory.
+    required: true
+
+  output-directory:
+    description: New or empty destination directory.
+    required: true
+
+  executable-name:
+    description: Main executable filename.
+    required: true
+
+  remove-debug-symbols:
+    description: Remove .pdb, .dbg and .dSYM files.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Merge universal Mach-O files
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_ARM64_DIRECTORY: ${{ inputs.arm64-directory }}
+        INPUT_X64_DIRECTORY: ${{ inputs.x64-directory }}
+        INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+        INPUT_EXECUTABLE_NAME: ${{ inputs.executable-name }}
+        INPUT_REMOVE_DEBUG_SYMBOLS: ${{ inputs.remove-debug-symbols }}
+      run: |
+        bash "${ACTION_PATH//\\//}/merge-macos-universal.sh"

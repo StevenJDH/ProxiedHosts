@@ -1,0 +1,89 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Setup .NET build environment
+description: Install the .NET SDK, optionally cache NuGet and install Linux prerequisites or workloads.
+
+inputs:
+  dotnet-version:
+    description: SDK version accepted by setup-dotnet.
+    required: false
+    default: 10.0.x
+
+  cache-nuget:
+    description: 'Enable NuGet caching: true or false.'
+    required: false
+    default: 'true'
+
+  cache-path:
+    description: NuGet global packages directory to cache.
+    required: false
+    default: ~/.nuget/packages
+
+  cache-key-suffix:
+    description: Extra cache identity for custom restore requirements.
+    required: false
+    default: ''
+
+  linux-aot-prerequisites:
+    description: 'Install base Linux Native AOT prerequisites: true or false.'
+    required: false
+    default: 'false'
+
+  linux-extra-packages:
+    description: Whitespace-separated additional apt package names.
+    required: false
+    default: ''
+
+  workloads:
+    description: Whitespace-separated .NET workload IDs (optional).
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: ${{ inputs.dotnet-version }}
+
+    - name: Cache NuGet packages
+      if: inputs.cache-nuget == 'true'
+      uses: actions/cache@v6
+      with:
+        path: ${{ inputs.cache-path }}
+        key: ${{ runner.os }}-${{ runner.arch }}-nuget-${{ inputs.dotnet-version }}-${{ inputs.cache-key-suffix }}-${{ hashFiles('**/*.csproj', '**/*.fsproj', '**/*.vbproj', '**/Directory.Build.props', '**/Directory.Build.targets', '**/Directory.Packages.props', '**/packages.lock.json', '**/NuGet.Config', '**/nuget.config', '**/global.json') }}
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-nuget-${{ inputs.dotnet-version }}-${{ inputs.cache-key-suffix }}-
+
+    - name: Install Linux prerequisites
+      if: runner.os == 'Linux' && (inputs.linux-aot-prerequisites == 'true' || inputs.linux-extra-packages != '')
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_LINUX_AOT_PREREQUISITES: ${{ inputs.linux-aot-prerequisites }}
+        INPUT_LINUX_EXTRA_PACKAGES: ${{ inputs.linux-extra-packages }}
+      run: |
+        bash "${ACTION_PATH//\\//}/install-linux-prerequisites.sh"
+
+    - name: Install .NET workloads
+      if: inputs.workloads != ''
+      shell: pwsh
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_WORKLOADS: ${{ inputs.workloads }}
+      run: |
+        & (Join-Path $env:ACTION_PATH 'install-dotnet-workloads.ps1')

@@ -9,6 +9,7 @@
 /*.wiki
 /[Ss]etups/
 /[Cc]overage[Rr]eport/
+*.patch
 
 # User-specific files
 *.rsuser

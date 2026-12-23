@@ -1,0 +1,72 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Package binaries
+description: Package a native or managed publish directory into a root-level ZIP or TAR.GZ archive.
+
+inputs:
+  source-directory:
+    description: Existing publish output directory.
+    required: true
+
+  executable-name:
+    description: Executable filename including extension if applicable.
+    required: true
+
+  archive-path:
+    description: Destination .zip or .tar.gz archive (must not exist).
+    required: true
+
+  include-dependencies:
+    description: Copy the complete output rather than just the executable.
+    required: false
+    default: 'true'
+
+  exclude-patterns:
+    description: Newline-separated filename globs to remove recursively.
+    required: false
+    default: |-
+      *.pdb
+      *.dbg
+
+  additional-files:
+    description: Newline-separated required files to copy to archive root.
+    required: false
+    default: ''
+
+  optional-files:
+    description: Newline-separated files to copy if present.
+    required: false
+    default: |-
+      README.md
+      LICENSE
+
+runs:
+  using: composite
+  steps:
+    - name: Create binary archive
+      shell: pwsh
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_SOURCE_DIRECTORY: ${{ inputs.source-directory }}
+        INPUT_EXECUTABLE_NAME: ${{ inputs.executable-name }}
+        INPUT_ARCHIVE_PATH: ${{ inputs.archive-path }}
+        INPUT_INCLUDE_DEPENDENCIES: ${{ inputs.include-dependencies }}
+        INPUT_EXCLUDE_PATTERNS: ${{ inputs.exclude-patterns }}
+        INPUT_ADDITIONAL_FILES: ${{ inputs.additional-files }}
+        INPUT_OPTIONAL_FILES: ${{ inputs.optional-files }}
+      run: |
+        & (Join-Path $env:ACTION_PATH 'package-binaries.ps1')

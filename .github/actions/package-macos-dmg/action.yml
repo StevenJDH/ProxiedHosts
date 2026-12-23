@@ -1,0 +1,98 @@
+# This file is part of GitHub-Actions <https://github.com/StevenJDH/GitHub-Actions>.
+# Copyright (C) 2026-2027 Steven Jenkins De Haro.
+#
+# GitHub-Actions is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# GitHub-Actions is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
+
+name: Package macOS DMG
+description: Create a Finder-style DMG from an already prepared macOS app bundle.
+
+inputs:
+  app-bundle:
+    description: Existing .app bundle to package.
+    required: true
+
+  archive-path:
+    description: New .dmg destination.
+    required: true
+
+  volume-name:
+    description: Finder disk volume name.
+    required: true
+
+  volume-icon:
+    description: Optional .icns icon path.
+    required: false
+    default: ''
+
+  background:
+    description: Optional SVG or raster background image path.
+    required: false
+    default: ''
+
+  window-position:
+    description: 'Two integers: x y.'
+    required: false
+    default: 200 120
+
+  window-size:
+    description: 'Two integers: width height.'
+    required: false
+    default: 660 430
+
+  icon-size:
+    description: Icon size in pixels.
+    required: false
+    default: '112'
+
+  app-position:
+    description: 'Two integers: x y.'
+    required: false
+    default: 170 215
+
+  applications-position:
+    description: 'Two integers: x y.'
+    required: false
+    default: 490 215
+
+  install-tools:
+    description: Install create-dmg and librsvg via Homebrew.
+    required: false
+    default: 'true'
+
+  require-signature:
+    description: Require a valid strict deep app signature before packaging.
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Create DMG
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_APP_BUNDLE: ${{ inputs.app-bundle }}
+        INPUT_ARCHIVE_PATH: ${{ inputs.archive-path }}
+        INPUT_VOLUME_NAME: ${{ inputs.volume-name }}
+        INPUT_VOLUME_ICON: ${{ inputs.volume-icon }}
+        INPUT_BACKGROUND: ${{ inputs.background }}
+        INPUT_WINDOW_POSITION: ${{ inputs.window-position }}
+        INPUT_WINDOW_SIZE: ${{ inputs.window-size }}
+        INPUT_ICON_SIZE: ${{ inputs.icon-size }}
+        INPUT_APP_POSITION: ${{ inputs.app-position }}
+        INPUT_APPLICATIONS_POSITION: ${{ inputs.applications-position }}
+        INPUT_INSTALL_TOOLS: ${{ inputs.install-tools }}
+        INPUT_REQUIRE_SIGNATURE: ${{ inputs.require-signature }}
+      run: |
+        bash "${ACTION_PATH//\\//}/package-macos-dmg.sh"
