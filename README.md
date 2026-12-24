@@ -120,48 +120,66 @@ Below is a list of supported platforms for each tool variant.
 | ![macOS](https://img.shields.io/badge/macOS-000000?style=flat&logo=apple&logoColor=F0F0F0) | ✅ | ✅ |
 
 ## Usage
-A console application and a system tray/menu bar variant of ProxiedHosts are provided as alternative options. For `proxiedhosts`, run the executable to see the printout of the proxy URL configuration, for example:
+To get started, follow the steps below. The system tray/menu bar application is the recommended option of the two available application variants.
 
-```text
-Proxy      : http://127.0.0.1:12345
-Port       : 12345 (stable and persisted)
-```
+1. **Start ProxiedHosts.** Launch either the console app (`proxiedhosts`) or the tray app (`proxiedhosts-tray`/`ProxiedHosts.app` on macOS). Keep the app running while the proxy is in use.
 
-For `proxiedhosts-tray`, run the executable and right-click the icon in the system tray (or menu bar on macOS) to see the same proxy URL configuration, for example:
+    <table>
+    <tr>
+    <td>
 
-```text
-┌──────────────────────────────────────┐
-│ ● Status: Active                     │
-│ ↔ Proxy: http://127.0.0.1:12345      │
-│ ⚙ Open proxy settings...            │
-├──────────────────────────────────────┤
-│ ☑ Enable mappings (5)               │
-│ ☑ Start at login                    │
-├──────────────────────────────────────┤
-│ Open proxiedhosts.txt                │
-│ Open log                             │
-│ Open status dashboard                │
-├──────────────────────────────────────┤
-│ Help                               ▸ │   ┌──────────────────────────────────┐
-├──────────────────────────────────────┤   │ Donate 5€ (PayPal)...            │
-│ Quit ProxiedHosts                    │   ├──────────────────────────────────┤
-└──────────────────────────────────────┘   │ Check for updates                │
-                                           │ ☐ Include preview releases      │
-                                           ├──────────────────────────────────┤
-                                           │ About ProxiedHosts               │
-                                           └──────────────────────────────────┘
-```
+    > [!TIP]
+    > For Linux and macOS, the execution bit might need setting the first time to run the either application. For **Linux**, run `chmod +x proxiedhosts` or `chmod +x proxiedhosts-tray`. For **macOS**, run `chmod +x proxiedhosts` or `chmod +x "/Applications/ProxiedHosts.app/Contents/MacOS/proxiedhosts-tray"`. In addition, macOS users will likely need to approve the execution after Gatekeeper blocks the initial run by going to `System Settings > Privacy & Security`. Alternatively, run `xattr -d com.apple.quarantine proxiedhosts` or `xattr -r -d com.apple.quarantine "/Applications/ProxiedHosts.app"` to remove the quarantine attribute while avoiding Gatekeeper altogether. Similarly, for **Windows**, if there is a blue popup, click the `More info` text, and then click the `Run anyway` button. Subsequent runs will not require this.
 
-With the proxy configuration in hand, configure the client application or system to use that address for both HTTP and HTTPS proxying.
+    </td>
+    </tr>
+    </table>
 
-> [!TIP]
-> For Linux and macOS, run `chmod +x proxiedhosts` to set the execution bit so that `./proxiedhosts` works for running the application. Also, macOS users will likely need to run `xattr -d com.apple.quarantine proxiedhosts` to remove the quarantine attribute so that it doesn't get block by Gatekeeper. Alternatively, the execution can be approved by going to `System Settings > Privacy & Security`. The same applies for `proxiedhosts-tray`. For Windows, if there is a blue popup, click the `More info` text, and then click the `Run anyway` button. Subsequent runs will not require this.
+2. **Add hostname mappings.** Press `E` in the console or select `Open proxiedhosts.txt` from the tray menu. Add the [hostname mappings](#mapping-file-syntax) and save the file. Changes take effect automatically.
+3. **Configure the proxy.** In the system proxy settings, or from the network settings of a specific application, use `127.0.0.1` and the port displayed by ProxiedHosts for both HTTP and HTTPS. The proxy address can be located as follows:
+
+     * **Console app:** Look for the Proxy config in the startup output.
+
+        ```text
+        Proxy      : http://127.0.0.1:12345
+        Port       : 12345 (stable and persisted)
+        ```
+
+    * **Tray app:** Right-click the ProxiedHosts icon in the system tray (or the menu bar on macOS) and look for the Proxy config at the top.
+
+        ```text
+        ┌──────────────────────────────────────┐
+        │ ● Status: Active                     │
+        │ ↔ Proxy: http://127.0.0.1:12345      │
+        │ ⚙ Open proxy settings...            │
+        ├──────────────────────────────────────┤
+        │ ☑ Enable mappings (5)               │
+        │ ☑ Start at login                    │
+        ├──────────────────────────────────────┤
+        │ Open proxiedhosts.txt                │
+        │ Open log                             │
+        │ Open status dashboard                │
+        ├──────────────────────────────────────┤
+        │ Help                               ▸ │   ┌──────────────────────────────────┐
+        ├──────────────────────────────────────┤   │ Donate 5€ (PayPal)...            │
+        │ Quit ProxiedHosts                    │   ├──────────────────────────────────┤
+        └──────────────────────────────────────┘   │ Check for updates                │
+                                                   │ ☐ Include preview releases      │
+                                                   ├──────────────────────────────────┤
+                                                   │ About ProxiedHosts               │
+                                                   └──────────────────────────────────┘
+        ```
+
+    The examples use `12345` as a placeholder. Always use the actual port displayed by ProxiedHosts. To open the system proxy settings directly, press `O` in the console or by select `⚙ Open proxy settings...` from the tray menu.
+
+4. **Bypass the proxy for local connections (optional).** If available, select the option to bypass the proxy for local addresses. Leave this option unchecked if local hostnames require custom mappings.
+5. **Verify the connection.** Press `S` in the console or select `Open status dashboard` from the tray menu. Visit a mapped hostname, then refresh the [dashboard](#status-dashboard) and check that the `Total accepted` metric has increased.
 
 > [!IMPORTANT]  
 > Microsoft Teams for work or school may disconnect when setting the proxy at the system level. To prevent this issue, add `teams.microsoft.com;*.teams.microsoft.com;teams.cloud.microsoft;*.teams.cloud.microsoft;login.microsoftonline.com` to the system proxy exception list. This solution is based on this [Microsoft Tech Community discussion](https://techcommunity.microsoft.com/discussions/teamsdeveloper/when-using-proxy-on-localhost-teams-fails-to-establish-tcp-connection-for-login/4146890), and it aligns with [Microsoft's recommendation](https://learn.microsoft.com/en-us/microsoftteams/proxy-servers-for-skype-for-business-online) for bypassing proxy servers for Teams traffic.
 
 ### Proxy port generation
-On first run, the application selects an unused port in the range `20000-45000` and writes it to:
+On first run, the application selects an unused port in the range `20000-45000` and writes it to the following location.
 
 * Windows: `%LOCALAPPDATA%\ProxiedHosts\proxy.port`.
 * Other platforms: the .NET local-application-data location for the current user.
@@ -221,7 +239,7 @@ curl http://example.com \
 * shutting down connection #0
 ```
 
-The above output demonstrates two important features. One, the part that says `Could not connect to example.com:80` means that the entry provided early was used, in this case, to block traffic to `example.com`. And two, the part of the response that says `Connection: close` is a feature specific for HTTP traffic that removes headers like `Proxy-Connection: keep-alive` and `Connection: keep-alive` after being provided in the request to prevent connection reuse and ensure requests reach their intended destinations.
+The above output demonstrates two important features. One, the part that says `Could not connect to example.com:80` means that the entry provided earlier was used, in this case, to block traffic to `example.com`. And two, the part of the response that says `Connection: close` is a HTTP traffic specific feature that removes headers like `Proxy-Connection: keep-alive` and `Connection: keep-alive` after being provided in the request to prevent connection reuse and ensures that requests reach their intended destinations.
 
 ## Mapping file syntax
 
