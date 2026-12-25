@@ -7,15 +7,15 @@
 		<InvariantGlobalization>true</InvariantGlobalization>
 		<RootNamespace>ProxiedHosts.Tray</RootNamespace>
 		<AssemblyName>proxiedhosts-tray</AssemblyName>
-        <ApplicationIcon Condition="$(RuntimeIdentifier.StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">Assets/ProxiedHosts.ico</ApplicationIcon>
+		<ApplicationIcon Condition="$(RuntimeIdentifier.StartsWith('win-')) Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))">Assets/ProxiedHosts.ico</ApplicationIcon>
 		<!-- Set as false to see full analysis details. Default is true. -->
 		<TrimmerSingleWarn>true</TrimmerSingleWarn>
 	</PropertyGroup>
 
 	<ItemGroup>
 		<ProjectReference Include="..\ProxiedHosts.Core\ProxiedHosts.Core.csproj" />
-		<PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
-		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
+		<PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
 	</ItemGroup>
 	
 	<PropertyGroup Condition="'$(Configuration)' == 'Release'">
