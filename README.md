@@ -179,12 +179,7 @@ To get started, follow the steps below. The system tray/menu bar application is 
 > Microsoft Teams for work or school may disconnect when setting the proxy at the system level. To prevent this issue, add `teams.microsoft.com;*.teams.microsoft.com;teams.cloud.microsoft;*.teams.cloud.microsoft;login.microsoftonline.com` to the system proxy exception list. This solution is based on this [Microsoft Tech Community discussion](https://techcommunity.microsoft.com/discussions/teamsdeveloper/when-using-proxy-on-localhost-teams-fails-to-establish-tcp-connection-for-login/4146890), and it aligns with [Microsoft's recommendation](https://learn.microsoft.com/en-us/microsoftteams/proxy-servers-for-skype-for-business-online) for bypassing proxy servers for Teams traffic.
 
 ### Proxy port generation
-On first run, the application selects an unused port in the range `20000-45000` and writes it to the following location.
-
-* Windows: `%LOCALAPPDATA%\ProxiedHosts\proxy.port`.
-* Other platforms: the .NET local-application-data location for the current user.
-
-On later runs, the same port is reused. If another process is already using that port, the proxy exits with an error instead of silently changing ports. Delete `proxy.port` if a new port is needed.
+On first run, the application selects an unused port in the range `20000-45000` and writes it to the `proxy.port` file in the [application data directory](#file-locations). On later runs, the same port is reused. If another process is already using that port, the proxy exits with an error instead of silently changing ports. Delete `proxy.port` if a new port is needed.
 
 ### Technical test
 To test the proxy for a couple of features, add `127.0.0.1 example.com` to the proxiedhosts.txt file. Then run the following command after updating `--proxy` with the actual proxy port:
@@ -272,14 +267,21 @@ Additionally, entries with ports are supported, which isn´t possible with the s
 > [!IMPORTANT]  
 > Port numbers must be in the range of 1-65535 inclusively to be valid.
 
-### File location
-The application has options to open the `proxiedhosts.txt` file directly, but below are the locations where the file is generated on first run:
+## File locations
+The application stores its configuration and state files in the following per-user application data directory:
 
-| Operating System | Location                                                                             |
-|------------------|--------------------------------------------------------------------------------------|
-| Windows          | %LOCALAPPDATA%\ProxiedHosts\proxiedhosts.txt                                         |
-| macOS            | ~/Library/Application Support/ProxiedHosts/proxiedhosts.txt                          |
-| Linux            | ~/.local/share/ProxiedHosts/proxiedhosts.txt (or the configured user data directory) |
+| Operating System | Location                                                               |
+|------------------|------------------------------------------------------------------------|
+| Windows          | `%LOCALAPPDATA%\ProxiedHosts\`                                         |
+| macOS            | `~/Library/Application Support/ProxiedHosts/`                          |
+| Linux            | `~/.local/share/ProxiedHosts/` (or the configured user data directory) |
+
+Below is a list of files worth mentioning that are generated in those locations:
+
+| File               | Description                                                     |
+|--------------------|-----------------------------------------------------------------|
+| `proxiedhosts.txt` | Contains the user defined host mappings. ProxiedHosts provides options to open this file directly. |
+| `proxy.port`       | Contains the TCP port assigned to the local proxy on first run. |
 
 ## Automatic startup
 ProxiedHosts supports running at system login to maintain connectivity for applications using the proxy configuration. The below table shows where the startup configuration is set.
