@@ -17,6 +17,9 @@
  * along with ProxiedHosts.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: Uri
+
 namespace ProxiedHosts.Core.Infrastructure;
 
 /// <summary>

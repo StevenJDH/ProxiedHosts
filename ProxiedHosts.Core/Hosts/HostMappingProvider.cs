@@ -16,6 +16,9 @@
  * along with ProxiedHosts.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+
+// Ignore Spelling: hostname
+
 using ProxiedHosts.Core.Configuration;
 using ProxiedHosts.Core.Logging;
 using System.Net;
