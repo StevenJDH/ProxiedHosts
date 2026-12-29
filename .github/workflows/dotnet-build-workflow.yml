@@ -54,18 +54,10 @@ jobs:
           # Disabling shallow clone is recommended for improving relevancy.
           fetch-depth: 0
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+      - name: Setup .NET build environment
+        uses: ./.github/actions/setup-dotnet-build
         with:
           dotnet-version: '10.0.x'
-
-      # Opted to use this instead of cache=true in setup-dotnet for simpler setup.
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
-          restore-keys: ${{ runner.os }}-nuget
 
       - name: Cache SonarCloud packages
         if: matrix.os == 'ubuntu-latest' && env.SONAR_TOKEN != ''
