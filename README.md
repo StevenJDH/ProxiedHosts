@@ -20,21 +20,21 @@ ProxiedHosts is a lightweight local HTTP and HTTPS proxy for applying custom hos
 <table>
   <tr>
     <td align="center">
-      <a href="screenshots/console-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/console-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/console-windows.png" width="260" alt="Console App"/>
       </a><br>
       <b>Console App</b><br>
       Console proxy manager.
     </td>
     <td align="center">
-      <a href="screenshots/tray-windows.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/tray-windows.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/tray-windows.png" width="260" alt="Tray App"/>
       </a><br>
       <b>Tray App</b><br>
       Desktop proxy manager.
     </td>
     <td align="center">
-      <a href="screenshots/html-error-message.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/html-error-message.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/html-error-message.png" width="260" alt="HTML Errors"/>
       </a><br>
       <b>HTML Errors</b><br>
@@ -43,21 +43,21 @@ ProxiedHosts is a lightweight local HTTP and HTTPS proxy for applying custom hos
   </tr>
   <tr>
     <td align="center">
-      <a href="screenshots/tray-linux-gnome.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/tray-linux-gnome.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/tray-linux-gnome.png" width="260" alt="GNOME Desktop"/>
       </a><br>
       <b>GNOME Desktop</b><br>
       Ubuntu Desktop Environment.
     </td>
     <td align="center">
-      <a href="screenshots/tray-linux-kde.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/tray-linux-kde.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/tray-linux-kde.png" width="260" alt="KDE Plasma"/>
       </a><br>
       <b>KDE Plasma</b><br>
       Kubuntu Desktop Environment.
     </td>
     <td align="center">
-      <a href="screenshots/terminal-macos.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/terminal-macos.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/terminal-macos.png" width="260" alt="macOS Terminal"/>
       </a><br>
       <b>macOS Terminal</b><br>
@@ -66,14 +66,14 @@ ProxiedHosts is a lightweight local HTTP and HTTPS proxy for applying custom hos
   </tr>
   <tr>
     <td align="center">
-      <a href="screenshots/tray-macos.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/tray-macos.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/tray-macos.png" width="260" alt="macOS Menu Bar"/>
       </a><br>
       <b>macOS Menu Bar</b><br>
       Native look & feel.
     </td>
     <td align="center">
-      <a href="screenshots/proxy-status-dashboard.png?raw=1" title="Ctrl/Cmd + Click to open in a new tab.">
+      <a href="https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/proxy-status-dashboard.png" title="Ctrl/Cmd + Click to open in a new tab.">
         <img src="screenshots/proxy-status-dashboard.png" width="260" alt="Status Dashboard"/>
       </a><br>
       <b>Status Dashboard</b><br>
@@ -286,11 +286,11 @@ Below is a list of files worth mentioning that are generated in those locations:
 ## Automatic startup
 ProxiedHosts supports running at system login to maintain connectivity for applications using the proxy configuration. The below table shows where the startup configuration is set.
 
-| Operating System | Location                                                                                                         |
-|------------------|------------------------------------------------------------------------------------------------------------------|
-| Windows          | HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run                                                  |
-| macOS            | ~/Library/LaunchAgents/io.github.stevenjdh.proxiedhosts.plist                                                    |
-| Linux            | ~/.config/autostart/proxiedhosts-tray.desktop (or the equivalent directory configured through `XDG_CONFIG_HOME`) |
+| Operating System | Location                                                                                                           |
+|------------------|--------------------------------------------------------------------------------------------------------------------|
+| Windows          | `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`                                                  |
+| macOS            | `~/Library/LaunchAgents/io.github.stevenjdh.proxiedhosts.plist`                                                    |
+| Linux            | `~/.config/autostart/proxiedhosts-tray.desktop` (or the equivalent directory configured through `XDG_CONFIG_HOME`) |
 
 > [!TIP]
 > Move the proxiedhosts-tray application to a permanent location before enabling startup at login. Likewise, before removing the application or changing its location, ensure to disable the startup first.
@@ -343,7 +343,7 @@ When `--log-diagnostics` is enabled, additional connection diagnostics are recor
 
 ## Status dashboard
 
-![Proxy Status Dashboard](screenshots/proxy-status-dashboard.png?raw=1 "Dashboard")
+[![Proxy Status Dashboard](screenshots/proxy-status-dashboard.png "Dashboard")](https://raw.githubusercontent.com/StevenJDH/ProxiedHosts/main/screenshots/proxy-status-dashboard.png)
 
 ProxiedHosts includes a local status dashboard for monitoring connection activity and proxy health at a glance. The dashboard can be opened from the tray menu or using the console's S shortcut, with the data updating whenever the page is refreshed.
 
