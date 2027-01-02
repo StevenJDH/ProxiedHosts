@@ -15,7 +15,7 @@
 # along with GitHub-Actions.  If not, see <https://www.gnu.org/licenses/>.
 
 name: Package binaries
-description: Package a native or managed publish directory into a root-level ZIP or TAR.GZ archive.
+description: Package a native or managed publish directory into a root-level ZIP or TAR.GZ archive, or stage its contents in a directory.
 
 inputs:
   source-directory:
@@ -28,7 +28,11 @@ inputs:
 
   archive-path:
     description: Destination .zip or .tar.gz archive (must not exist).
-    required: true
+    required: false
+
+  output-directory:
+    description: Destination directory for uncompressed files (must not exist).
+    required: false
 
   include-dependencies:
     description: Copy the complete output rather than just the executable.
@@ -43,7 +47,7 @@ inputs:
       *.dbg
 
   additional-files:
-    description: Newline-separated required files to copy to archive root.
+    description: Newline-separated required files to copy to the package root.
     required: false
     default: ''
 
@@ -57,13 +61,14 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Create binary archive
+    - name: Create binary package
       shell: pwsh
       env:
         ACTION_PATH: ${{ github.action_path }}
         INPUT_SOURCE_DIRECTORY: ${{ inputs.source-directory }}
         INPUT_EXECUTABLE_NAME: ${{ inputs.executable-name }}
         INPUT_ARCHIVE_PATH: ${{ inputs.archive-path }}
+        INPUT_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
         INPUT_INCLUDE_DEPENDENCIES: ${{ inputs.include-dependencies }}
         INPUT_EXCLUDE_PATTERNS: ${{ inputs.exclude-patterns }}
         INPUT_ADDITIONAL_FILES: ${{ inputs.additional-files }}

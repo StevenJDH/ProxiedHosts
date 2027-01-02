@@ -64,17 +64,36 @@ if (-not (Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) {
     throw "Missing executable: $name"
 }
 
-$archive = [IO.Path]::GetFullPath($env:INPUT_ARCHIVE_PATH)
-if ((Test-Path -LiteralPath $archive) -or $archive -notmatch '(\.zip|\.tar\.gz)$') {
-    throw 'Archive must be a new .zip or .tar.gz file.'
+$archive = $env:INPUT_ARCHIVE_PATH
+$directory = $env:INPUT_OUTPUT_DIRECTORY
+if ([bool]$archive -eq [bool]$directory) {
+    throw 'Specify either archive-path or output-directory.'
 }
 if ($env:INPUT_INCLUDE_DEPENDENCIES -notin @('true', 'false')) {
     throw 'Invalid include-dependencies value.'
 }
 
-$stage = Join-Path ([IO.Path]::GetTempPath()) ('release-package-' + [Guid]::NewGuid().ToString('N'))
+if ($directory) {
+    $directory = [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($directory))
+    if (Test-Path -LiteralPath $directory) {
+        throw "Output directory already exists: $directory"
+    }
+    $relative = [IO.Path]::GetRelativePath($source, $directory)
+    if (-not [IO.Path]::IsPathRooted($relative) -and $relative -notmatch '^\.\.[\\/]') {
+        throw 'The output directory must be outside the source directory.'
+    }
+
+    # Keep the temporary directory on the same volume for the final move.
+    $stage = "$directory.pending-$([Guid]::NewGuid().ToString('N'))"
+} else {
+    $archive = [IO.Path]::GetFullPath($archive)
+    if ((Test-Path -LiteralPath $archive) -or $archive -notmatch '(\.zip|\.tar\.gz)$') {
+        throw 'Archive must be a new .zip or .tar.gz file.'
+    }
+    $stage = Join-Path ([IO.Path]::GetTempPath()) ('release-package-' + [Guid]::NewGuid().ToString('N'))
+    $pending = "$archive.pending-$([Guid]::NewGuid().ToString('N'))"
+}
 New-Item -ItemType Directory -Path $stage | Out-Null
-$pending = "$archive.pending-$([Guid]::NewGuid().ToString('N'))"
 
 try {
     if ($env:INPUT_INCLUDE_DEPENDENCIES -eq 'true') {
@@ -106,6 +125,12 @@ try {
         Invoke-Tool 'chmod' @('+x', $binary)
     }
 
+    if ($directory) {
+        [IO.Directory]::Move($stage, $directory)
+        Write-Host "Staged $directory"
+        return
+    }
+
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $archive) | Out-Null
 
     if ($archive.EndsWith('.zip')) {
@@ -126,8 +151,10 @@ try {
     [IO.File]::Move($pending, $archive)
     Write-Host "Created $archive"
 } finally {
-    Remove-Item -LiteralPath $stage -Recurse -Force
-    if (Test-Path -LiteralPath $pending) {
+    if (Test-Path -LiteralPath $stage) {
+        Remove-Item -LiteralPath $stage -Recurse -Force
+    }
+    if ($archive -and (Test-Path -LiteralPath $pending)) {
         Remove-Item -LiteralPath $pending -Force
     }
 }
